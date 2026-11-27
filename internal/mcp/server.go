@@ -9,6 +9,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/oscillatelabsllc/engram/internal/backup"
 	"github.com/oscillatelabsllc/engram/internal/db"
 	"github.com/oscillatelabsllc/engram/internal/health"
 	"github.com/oscillatelabsllc/engram/internal/models"
@@ -26,11 +27,23 @@ type EmbeddingHealth interface {
 	Status() health.EmbeddingStatus
 }
 
+// SnapshotStatus reports the most recent database snapshot
+type SnapshotStatus interface {
+	Status() backup.Status
+}
+
+// SetSnapshots attaches the snapshot scheduler whose latest outcome the
+// get_status tool reports. Optional.
+func (s *Server) SetSnapshots(sn SnapshotStatus) {
+	s.snapshots = sn
+}
+
 // Server implements the MCP server for Engram
 type Server struct {
 	store           *db.Store
 	embedder        Embedder
 	embeddingHealth EmbeddingHealth
+	snapshots       SnapshotStatus
 	mcpServer       *server.MCPServer
 }
 
@@ -521,6 +534,19 @@ func (s *Server) handleGetStatus(ctx context.Context, request mcp.CallToolReques
 		if emb.Status == "degraded" {
 			resp["status"] = "degraded"
 			resp["message"] = "embedding endpoint unavailable: vector search degraded to keyword-only"
+		}
+	}
+
+	if s.snapshots != nil {
+		snap := s.snapshots.Status()
+		resp["snapshot"] = snap
+		if snap.Degraded() {
+			resp["status"] = "degraded"
+			msg := "database snapshots " + snap.Status + ": " + snap.Error
+			if prev, ok := resp["message"].(string); ok {
+				msg = prev + "; " + msg
+			}
+			resp["message"] = msg
 		}
 	}
 

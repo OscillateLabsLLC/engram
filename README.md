@@ -97,6 +97,9 @@ Configure via environment variables:
 | `EMBEDDING_API_KEY` | Bearer token for the embeddings endpoint (if required)  | _(none)_                 |
 | `ENGRAM_PORT`       | Server port                                             | `3490`                   |
 | `ENGRAM_SERVER_URL` | Server URL (used by stdio proxy)                        | `http://localhost:3490`  |
+| `ENGRAM_SNAPSHOT_DIR` | Directory for database snapshots; unset disables them | _(none)_                 |
+| `ENGRAM_SNAPSHOT_INTERVAL` | Time between scheduled snapshots (Go duration, at least `1m`) | `24h`          |
+| `ENGRAM_SNAPSHOT_KEEP` | Snapshots to keep, for scheduled and for manual ones   | `7`                      |
 
 `EMBEDDING_URL` accepts a bare host (`http://localhost:11434`), a `/v1` base (`http://localhost:1234/v1`), or a full `/v1/embeddings` endpoint — Engram normalizes it. `OLLAMA_URL` is still honored as a deprecated alias for `EMBEDDING_URL`.
 
@@ -130,6 +133,30 @@ curl http://localhost:3490/api/v1/admin/reembed
 ```
 
 The job runs asynchronously inside the server, only touches derived data (episode content is never modified), and is safe to re-run — anything that fails is retried on the next pass. This is also how you backfill episodes written while the embedding server was down.
+
+### Backups
+
+Copying `engram.duckdb` while Engram writes to it can give a torn copy. Set `ENGRAM_SNAPSHOT_DIR` and Engram writes a consistent copy itself, without stopping:
+
+- **Scheduled snapshots** are `engram-<UTC time>.duckdb`, normal database files. Engram keeps the newest `ENGRAM_SNAPSHOT_KEEP` and deletes older ones. Other files in the directory are left alone.
+- **The schedule** counts from the newest scheduled snapshot on disk, so a restart does not postpone a snapshot, and a crash loop takes at most one per interval. A failed scheduled snapshot is retried within an hour (or one interval, if that is shorter).
+- **In-progress files** are named `<snapshot>.partial` (and `.partial.wal`) until the copy is complete. Nothing half-written ever carries a snapshot name. Exclude `*.partial*` in your sync tool. Engram deletes leftovers of an interrupted run when it starts.
+- **Status:** `/api/v1/status` and the MCP `get_status` tool report the last scheduled snapshot, and read `degraded` when it failed or when no scheduled snapshot has succeeded for two intervals (`stale`). `/health` includes the same `snapshot` object but stays `healthy`, because it is the liveness probe.
+- **Disk:** during a copy, the directory briefly holds about 1.7× the database size on top of the kept snapshots.
+
+Point `ENGRAM_SNAPSHOT_DIR` at a local directory and copy snapshots off the host with your own tool (Syncthing, rsync, a NAS job). Do not sync the live database file.
+
+```bash
+# Take a manual snapshot now (for example, before an upgrade)
+curl -X POST http://localhost:3490/api/v1/admin/snapshot
+
+# Show the scheduled snapshots' status
+curl http://localhost:3490/api/v1/admin/snapshot
+```
+
+A manual snapshot is `engram-manual-<UTC time>.duckdb`. It has its own retention (also `ENGRAM_SNAPSHOT_KEEP`), so manual snapshots never delete scheduled ones, and its result is in the response only: it does not change the status above.
+
+To restore: stop Engram, copy a snapshot to `DUCKDB_PATH`, remove any `.wal` file next to it, and start Engram.
 
 ## MCP Client Integration
 

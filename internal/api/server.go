@@ -37,6 +37,7 @@ type Server struct {
 	store           *db.Store
 	embedder        Embedder
 	embeddingHealth EmbeddingHealth
+	snapshots       Snapshots
 	router          *chi.Mux
 	port            string
 
@@ -117,6 +118,8 @@ func (s *Server) setupRouter() {
 		// Admin operations
 		r.Post("/admin/reembed", s.handleStartReembed)
 		r.Get("/admin/reembed", s.handleGetReembed)
+		r.Post("/admin/snapshot", s.handleRunSnapshot)
+		r.Get("/admin/snapshot", s.handleGetSnapshot)
 	})
 
 	s.router = r
@@ -193,6 +196,9 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]interface{}{"status": "healthy"}
 	if s.embeddingHealth != nil {
 		resp["embedding"] = s.embeddingHealth.Status()
+	}
+	if s.snapshots != nil {
+		resp["snapshot"] = s.snapshots.Status()
 	}
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(resp)

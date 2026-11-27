@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oscillatelabsllc/engram/internal/api"
+	"github.com/oscillatelabsllc/engram/internal/backup"
 	"github.com/oscillatelabsllc/engram/internal/db"
 	"github.com/oscillatelabsllc/engram/internal/embedding"
 	"github.com/oscillatelabsllc/engram/internal/health"
@@ -128,6 +129,20 @@ func runServe(args []string) {
 	prober.Start(ctx)
 	apiServer.SetEmbeddingHealth(prober)
 	mcpServer.SetEmbeddingHealth(prober)
+
+	snapCfg, err := backup.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatalf("Invalid snapshot configuration: %v", err)
+	}
+	if snapCfg.Dir != "" {
+		snapshots := backup.NewScheduler(store, snapCfg)
+		snapshots.Start(ctx)
+		apiServer.SetSnapshots(snapshots)
+		mcpServer.SetSnapshots(snapshots)
+		fmt.Fprintf(os.Stderr, "Snapshots: every %s to %s, keeping %d\n", snapCfg.Interval, snapCfg.Dir, snapCfg.Keep)
+	} else {
+		fmt.Fprintf(os.Stderr, "Snapshots: disabled (set ENGRAM_SNAPSHOT_DIR to enable)\n")
+	}
 
 	// The process must not exit before store.Close() completes — DuckDB
 	// checkpoints its WAL on close, and an unflushed WAL containing the

@@ -384,6 +384,15 @@ func (s *Server) handleGetStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A failing backup is invisible until the day it is needed
+	if s.snapshots != nil {
+		snap := s.snapshots.Status()
+		resp["snapshot"] = snap
+		if snap.Degraded() {
+			resp["status"] = "degraded"
+		}
+	}
+
 	// Stale embeddings signal a model swap or past embedding failures;
 	// surface the count so operators know a re-embed is worthwhile
 	if stale, err := s.store.CountReembedTargets(r.Context(), s.embedder.Model(), false); err == nil {
