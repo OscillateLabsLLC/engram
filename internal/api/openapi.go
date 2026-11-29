@@ -399,6 +399,40 @@ func (s *Server) handleOpenAPISpec(w http.ResponseWriter, r *http.Request) {
 					},
 				},
 			},
+			"/api/v1/admin/snapshot": map[string]interface{}{
+				"post": map[string]interface{}{
+					"summary":     "Take a manual database snapshot now",
+					"description": "Writes a consistent copy of the database to ENGRAM_SNAPSHOT_DIR as engram-manual-<UTC time>.duckdb, then prunes manual snapshots to ENGRAM_SNAPSHOT_KEEP. Scheduled snapshots and the backup status are not changed; the result is in the response. Runs synchronously; useful before an upgrade.",
+					"operationId": "runSnapshot",
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{
+							"description": "Snapshot written; the body carries its path",
+						},
+						"404": map[string]interface{}{
+							"description": "Snapshots are disabled (ENGRAM_SNAPSHOT_DIR is not set)",
+						},
+						"409": map[string]interface{}{
+							"description": "A snapshot is already running",
+						},
+						"500": map[string]interface{}{
+							"description": "Snapshot failed",
+						},
+					},
+				},
+				"get": map[string]interface{}{
+					"summary":     "Get scheduled snapshot status",
+					"description": "Returns the outcome of the most recent scheduled snapshot, its settings, and whether backups are stale (no success for two intervals)",
+					"operationId": "getSnapshotStatus",
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{
+							"description": "Snapshot status",
+						},
+						"404": map[string]interface{}{
+							"description": "Snapshots are disabled (ENGRAM_SNAPSHOT_DIR is not set)",
+						},
+					},
+				},
+			},
 		},
 		"components": map[string]interface{}{
 			"schemas": map[string]interface{}{
