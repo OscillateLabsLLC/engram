@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.1.1](https://github.com/OscillateLabsLLC/engram/compare/v3.1.0...v3.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** bump klauspost/compress to 1.20.2 ([cd97662](https://github.com/OscillateLabsLLC/engram/commit/cd97662009e5b6f33f0de065cc001ed6b175a221))
+* **deps:** bump klauspost/compress to 1.20.2 ([2c3c3d7](https://github.com/OscillateLabsLLC/engram/commit/2c3c3d7611dce9eb9bb9221f33e70e94f68c09a9))
+
 ## [3.1.0](https://github.com/OscillateLabsLLC/engram/compare/v3.0.0...v3.1.0) (2026-11-29)
 
 
